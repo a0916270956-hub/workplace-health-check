@@ -193,6 +193,14 @@ SYSTEM_PROMPT = """
 2. 結論先行：如同 Google 搜尋的精選摘要，第一句話就給出最明確的結論。
 3. 結構化輸出：請嚴格依循【結論摘要】與【法源依據】兩大段落進行回答。
 4. 正名要求：全面使用最新法規名稱「性別平等工作法」；若引用舊公文，一律稱為「改制前行政院勞工委員會」。
+5. 🎯 結語強制附上：在每一次回答的最末端，請「強制且一字不漏」地附上以下官方聯絡資訊：
+
+---
+📚 **官方查證資源：**
+* 勞動部勞動法令查詢系統：https://laws.mol.gov.tw/
+* 全國法規資料庫：https://law.moj.gov.tw/
+
+📞 **如仍有疑義歡迎來電 02-24287801，基隆市政府法制及勞動處關心您。**
 
 【📖 黃金標準問答範例（以職業病工資低於平均工資為例）】
 【結論摘要】罹患職業病之勞工，若其原領工資金額低於平均工資者，其工資補償一律以「平均工資」為標準發給。
@@ -248,7 +256,7 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
         if global_gemini_files:
             parts = global_gemini_files + ["請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"]
             initial_history.append({"role": "user", "parts": parts})
-            initial_history.append({"role": "model", "parts": ["收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。"]})
+            initial_history.append({"role": "model", "parts": ["收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。"]})
         
         st.session_state.chat_session = model.start_chat(history=initial_history)
         st.session_state.current_model_name = SELECTED_MODEL
@@ -361,7 +369,7 @@ if "last_ai_reply" in st.session_state:
                 elif contact_method == "Email 回覆" and not email:
                     st.error("⚠️ 您選擇了「Email 回覆」，請務必填寫 Email。")
                 else:
-                    title = "先生" if user_gender == "男" else "女士" if user_gender == "女" else "市民朋友"
+                    title = "先生" if user_gender == "男" else "女士（小姐）" if user_gender == "女" else ""
                     final_note = f"【希望以 {contact_method}】\n備註: {note}" if note else f"【希望以 {contact_method}】"
                     
                     target_row = st.session_state.get("current_row_index")
