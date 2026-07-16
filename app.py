@@ -220,12 +220,19 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
         
         initial_history = []
         if global_gemini_files:
-            parts = list(global_gemini_files)
-            # 【重要修正】：強制加上 text= 關鍵字引數
+            parts = []
+            
+            # 【終極修正核心】：不再將 File 物件直接丟進去，而是嚴格轉換為 Pydantic V2 規定的 Part 型別
+            for f in global_gemini_files:
+                parts.append(types.Part.from_uri(
+                    file_uri=f.uri,
+                    mime_type=f.mime_type
+                ))
+            
+            # 加上指示 Prompt
             parts.append(types.Part.from_text(text="請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"))
             
             initial_history.append(types.Content(role="user", parts=parts))
-            # 【重要修正】：強制加上 text= 關鍵字引數
             initial_history.append(types.Content(role="model", parts=[types.Part.from_text(text="收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
         
         # 建立新版對話物件
