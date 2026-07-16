@@ -179,9 +179,8 @@ SYSTEM_PROMPT = """
 """
 
 # ==========================================
-# 5. ⚡ 全域快取：官方檔案載入機制 (修正 403 錯誤)
+# 5. ⚡ 全域快取：官方檔案載入機制 
 # ==========================================
-# 加入 ttl=86400 (24小時)，定時清除快取強制重新上傳，防止 File API 過期報錯 403
 @st.cache_resource(show_spinner=False, ttl=86400)
 def get_cached_gemini_files():
     files_to_upload = ["114年勞動基準法規彙編.pdf", "職場工作平權宣導手冊.pdf"]
@@ -221,8 +220,10 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
         
         initial_history = []
         if global_gemini_files:
-            # 將檔案與指引轉為新版 SDK 的 Content 格式
-            parts = global_gemini_files + ["請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"]
+            # 【重要修正】：確保加入 parts 的文字皆轉換為 types.Part 物件，避免 Pydantic 驗證錯誤
+            parts = list(global_gemini_files)
+            parts.append(types.Part.from_text("請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"))
+            
             initial_history.append(types.Content(role="user", parts=parts))
             initial_history.append(types.Content(role="model", parts=[types.Part.from_text("收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
         
