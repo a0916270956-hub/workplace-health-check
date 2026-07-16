@@ -220,12 +220,13 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
         
         initial_history = []
         if global_gemini_files:
-            # 【重要修正】：確保加入 parts 的文字皆轉換為 types.Part 物件，避免 Pydantic 驗證錯誤
             parts = list(global_gemini_files)
-            parts.append(types.Part.from_text("請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"))
+            # 【重要修正】：強制加上 text= 關鍵字引數
+            parts.append(types.Part.from_text(text="請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"))
             
             initial_history.append(types.Content(role="user", parts=parts))
-            initial_history.append(types.Content(role="model", parts=[types.Part.from_text("收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
+            # 【重要修正】：強制加上 text= 關鍵字引數
+            initial_history.append(types.Content(role="model", parts=[types.Part.from_text(text="收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
         
         # 建立新版對話物件
         st.session_state.chat_session = client.chats.create(
