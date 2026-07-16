@@ -1,5 +1,6 @@
 import streamlit as st
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import gspread
 import json
 import os
@@ -11,7 +12,7 @@ import tempfile
 import shutil
 
 # ==========================================
-# 1. 系統設定與 API 金鑰讀取 (終極解決明暗模式色彩衝突與專業配色優化)
+# 1. 系統設定與 API 金鑰讀取 
 # ==========================================
 st.set_page_config(page_title="工作場所融合度 AI 健檢系統", page_icon="⚖️", layout="centered")
 
@@ -19,11 +20,7 @@ st.set_page_config(page_title="工作場所融合度 AI 健檢系統", page_icon
 st.markdown("""
 <style>
     html, body { font-family: '微軟正黑體', sans-serif !important; }
-    
-    /* 核心背景優化：採用莫蘭迪淡法制藍灰（#F0F4F8）單一純色，提升公信力與專業感 */
     .stApp { background-color: #F0F4F8 !important; }
-    
-    /* 網頁大標題：採用商務海軍藍（#0A2540），展現法制行政的嚴謹 */
     .main-title {
         color: #0A2540 !important; 
         text-align: center; 
@@ -34,8 +31,6 @@ st.markdown("""
         margin-bottom: 25px;
         letter-spacing: 1px;
     }
-    
-    /* === 1. 明亮模式 (Light Mode) 輸入框同一色系設定 === */
     @media (prefers-color-scheme: light) {
         .stChatInput textarea {
             background-color: #FFFFFF !important;
@@ -49,8 +44,6 @@ st.markdown("""
             -webkit-text-fill-color: #7F8C8D !important;
         }
     }
-    
-    /* === 2. 深色模式 (Dark Mode) 終極覆蓋：採用科技暗藍灰（#1A222D）同一色系 === */
     @media (prefers-color-scheme: dark) {
         .stChatInput, .stChatInput div, .stChatInput textarea {
             background-color: #1A222D !important;
@@ -64,8 +57,6 @@ st.markdown("""
             opacity: 1 !important;
         }
     }
-    
-    /* === 3. 歷史對話紀錄框：白底搭配深藍灰文字，保持視覺高度舒適與清晰 === */
     .stChatMessage { 
         background-color: #FFFFFF !important; 
         border-radius: 15px; 
@@ -83,13 +74,14 @@ st.markdown("""
 
 try:
     GOOGLE_API_KEY = st.secrets["GOOGLE_API_KEY"]
-    genai.configure(api_key=GOOGLE_API_KEY)
+    # 初始化新版 SDK Client
+    client = genai.Client(api_key=GOOGLE_API_KEY)
 except Exception as e:
     st.error("⚠️ 尚未讀取到 API Key！請至 Streamlit Secrets 設定 GOOGLE_API_KEY。")
     st.stop()
 
 # ==========================================
-# 2. 🎯 側邊欄與動態模型選擇 (極速 Flash 優先排列)
+# 2. 🎯 側邊欄與動態模型選擇
 # ==========================================
 with st.sidebar:
     st.markdown("### 🏛️ 官方實用資源")
@@ -100,32 +92,15 @@ with st.sidebar:
     st.markdown("### ⚙️ 系統進階設定")
     st.markdown("若對話時發生錯誤，可從下方選單切換您的金鑰所支援的模型：")
     try:
-        available_models = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-        
-        if not available_models:
-            st.error("⚠️ 您的 API Key 無法存取任何可用的模型！請至 Google AI Studio 確認金鑰狀態。")
-            st.stop()
-            
-        default_index = 0
-        flash_priority = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
-        
-        found = False
-        for target_flash in flash_priority:
-            for i, m_name in enumerate(available_models):
-                if target_flash in m_name:
-                    default_index = i
-                    found = True
-                    break
-            if found:
-                break
-                
-        SELECTED_MODEL = st.selectbox("請選擇 AI 模型", available_models, index=default_index)
+        # 新版 SDK 推薦直接指定 Flash 模型名單以確保效能與相容性
+        available_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+        SELECTED_MODEL = st.selectbox("請選擇 AI 模型", available_models, index=0)
     except Exception as e:
-        st.error(f"讀取模型清單失敗：{e}")
-        SELECTED_MODEL = "models/gemini-2.5-flash"
+        st.error(f"模型清單讀取失敗：{e}")
+        SELECTED_MODEL = "gemini-2.5-flash"
 
 # ==========================================
-# 3. 完美版寫入函數 (Google Sheets 同行寫入與多欄位併存更新機制)
+# 3. 完美版寫入函數 (Google Sheets)
 # ==========================================
 def log_to_sheets_perfect(user_msg, ai_reply, feedback="", status="已回答", name="", gender="", phone="", email="", note=""):
     try:
@@ -201,23 +176,13 @@ SYSTEM_PROMPT = """
 * 全國法規資料庫：https://law.moj.gov.tw/
 
 📞 **如仍有疑義歡迎來電 02-24287801，基隆市政府法制及勞動處關心您。**
-
-【📖 黃金標準問答範例（以職業病工資低於平均工資為例）】
-【結論摘要】罹患職業病之勞工，若其原領工資金額低於平均工資者，其工資補償一律以「平均工資」為標準發給。
-【法源依據】依據《勞動基準法施行細則》第31條第2項規定：「...罹患職業病者依前項計算所得金額低於平均工資者，以平均工資為準。」此明文規定旨在充分保障罹患職業病勞工之基本生活權益。
-
----
-📚 **官方查證資源：**
-* 勞動部勞動法令查詢系統：https://laws.mol.gov.tw/
-* 全國法規資料庫：https://law.moj.gov.tw/
-
-📞 **如仍有疑義歡迎來電 02-24287801，基隆市政府法制及勞動處關心您。**
 """
 
 # ==========================================
-# 5. ⚡ 全域快取：官方檔案載入機制
+# 5. ⚡ 全域快取：官方檔案載入機制 (修正 403 錯誤)
 # ==========================================
-@st.cache_resource(show_spinner=False)
+# 加入 ttl=86400 (24小時)，定時清除快取強制重新上傳，防止 File API 過期報錯 403
+@st.cache_resource(show_spinner=False, ttl=86400)
 def get_cached_gemini_files():
     files_to_upload = ["114年勞動基準法規彙編.pdf", "職場工作平權宣導手冊.pdf"]
     uploaded_files = []
@@ -229,13 +194,16 @@ def get_cached_gemini_files():
             try: 
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
                     shutil.copyfile(file_path, tmp_file.name)
-                    gemini_file = genai.upload_file(tmp_file.name, mime_type="application/pdf")
+                    # 使用新版 SDK 上傳
+                    gemini_file = client.files.upload(file=tmp_file.name)
                 
+                # 輪詢等待新版 SDK 處理完畢
                 while gemini_file.state.name == "PROCESSING":
                     time.sleep(0.5)
-                    gemini_file = genai.get_file(gemini_file.name)
+                    gemini_file = client.files.get(name=gemini_file.name)
                 uploaded_files.append(gemini_file)
-            except:
+            except Exception as e:
+                print(f"File upload failed: {e}")
                 pass
     return uploaded_files
 
@@ -245,22 +213,30 @@ with st.spinner("⏳ 系統極速初始化中，請稍候..."):
 # --- 初始化或切換模型對話紀錄 ---
 if "chat_session" not in st.session_state or st.session_state.get("current_model_name") != SELECTED_MODEL:
     try:
-        generation_config = genai.GenerationConfig(temperature=0.0, top_p=0.8)
-        model = genai.GenerativeModel(
-            model_name=SELECTED_MODEL,
+        config = types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
-            generation_config=generation_config
+            temperature=0.0,
+            top_p=0.8
         )
         
         initial_history = []
         if global_gemini_files:
+            # 將檔案與指引轉為新版 SDK 的 Content 格式
             parts = global_gemini_files + ["請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"]
-            initial_history.append({"role": "user", "parts": parts})
-            initial_history.append({"role": "model", "parts": ["收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。"]})
+            initial_history.append(types.Content(role="user", parts=parts))
+            initial_history.append(types.Content(role="model", parts=[types.Part.from_text("收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
         
-        st.session_state.chat_session = model.start_chat(history=initial_history)
+        # 建立新版對話物件
+        st.session_state.chat_session = client.chats.create(
+            model=SELECTED_MODEL,
+            config=config,
+            history=initial_history if initial_history else None
+        )
         st.session_state.current_model_name = SELECTED_MODEL
-        st.session_state.question_count = 0  # 提問計數器
+        st.session_state.question_count = 0  
+        
+        # 建立獨立的 UI 訊息陣列，讓畫面渲染更乾淨穩定
+        st.session_state.ui_messages = []
         
     except Exception as e:
         st.error(f"⚠️ 模型初始化失敗：{e}")
@@ -272,18 +248,12 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
 st.markdown('<div class="main-title">⚖️ 工作場所融合度 AI 健檢系統</div>', unsafe_allow_html=True)
 st.markdown("歡迎使用！顧問已載入最新《114年勞動基準法規彙編》及《職場工作平權宣導手冊》，為您進行專業法理分析。")
 
-# --- 顯示歷史訊息 ---
-for message in st.session_state.chat_session.history:
-    if message.role == "user" and "請徹底熟讀以上兩份官方手冊" in message.parts[-1].text:
-        continue
-    if message.role == "model" and "收到！我已完整讀取" in message.parts[0].text:
-        continue
-        
-    role = "user" if message.role == "user" else "assistant"
-    with st.chat_message(role):
-        st.markdown(message.parts[0].text)
+# --- 從獨立陣列顯示歷史訊息 ---
+for msg in st.session_state.ui_messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
 
-# --- 處理使用者提問 (加入次數防護與 Token 瘦身機制) ---
+# --- 處理使用者提問 ---
 MAX_QUESTIONS = 5
 
 if st.session_state.get("question_count", 0) >= MAX_QUESTIONS:
@@ -294,16 +264,19 @@ else:
         
         st.session_state.question_count = st.session_state.get("question_count", 0) + 1
         
+        # 記錄並顯示使用者輸入
+        st.session_state.ui_messages.append({"role": "user", "content": user_input})
         st.chat_message("user").markdown(user_input)
+        
         with st.chat_message("assistant"):
             with st.spinner(f"AI顧問正進行法源深度檢索中... (提問次數：{st.session_state.question_count}/{MAX_QUESTIONS})"):
                 try:
-                    # 歷史紀錄瘦身：避免 Token 暴增，只保留 PDF 載入與最近兩次問答
-                    if len(st.session_state.chat_session.history) > 6:
-                        st.session_state.chat_session.history = st.session_state.chat_session.history[:2] + st.session_state.chat_session.history[-4:]
-
+                    # 使用新版 SDK 傳送訊息
                     response = st.session_state.chat_session.send_message(user_input)
                     st.markdown(response.text)
+                    
+                    # 記錄 AI 回覆至獨立陣列
+                    st.session_state.ui_messages.append({"role": "assistant", "content": response.text})
                     
                     st.session_state.last_user_msg = user_input
                     st.session_state.last_ai_reply = response.text
@@ -321,7 +294,7 @@ else:
                         st.error(f"⚠️ 連線錯誤：{error_msg}")
 
 # ==========================================
-# 6. 📝 滿意度評分與專人補充表單 (含稱呼防呆與單位校正)
+# 6. 📝 滿意度評分與專人補充表單 
 # ==========================================
 if "last_ai_reply" in st.session_state:
     st.divider()
