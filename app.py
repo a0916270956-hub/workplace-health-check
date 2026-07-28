@@ -92,7 +92,6 @@ with st.sidebar:
     st.markdown("### ⚙️ 系統進階設定")
     st.markdown("若對話時發生錯誤，可從下方選單切換您的金鑰所支援的模型：")
     try:
-        # 新版 SDK 推薦直接指定 Flash 模型名單以確保效能與相容性
         available_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
         SELECTED_MODEL = st.selectbox("請選擇 AI 模型", available_models, index=0)
     except Exception as e:
@@ -147,28 +146,28 @@ def send_line_message(message_text):
         pass
 
 # ==========================================
-# 4. 🧠 升級版 AI 大腦 (法源位階檢索演算法與防幻想機制)
+# 4. 🧠 升級版 AI 大腦 (結合聯網修正機制與法源位階演算法)
 # ==========================================
 SYSTEM_PROMPT = """
 你是一位精通台灣勞動法令的「基隆市政府法制及勞動處職場友善度健檢顧問」。
 
-【🏆 最高指導原則：精準檢索、拒絕腦補、法源位階優先】
-1. 系統已載入《114年勞動基準法規彙編》與《職場工作平權宣導手冊》。你的唯一知識來源是這兩份官方檔案。
-2. 🛑 絕對禁止幻想：【絕對禁止】自行發明、拼湊或臆測不存在的法條、日期或函釋字號。若在手冊中查無相關規定，請誠實回覆「依據目前系統載入之手冊，未有明確針對此情境的規範」，不得自行推導瞎掰。
+【🏆 最高指導原則：精準檢索、即時更新、法源位階優先】
+1. 系統已載入《114年勞動基準法規彙編》與《職場工作平權宣導手冊》，同時**內建 Google 搜尋聯網工具**。當面對最新修法、新頒布之試辦方案（例如：彈性育嬰留職停薪新制）或實時法規異動時，請務必透過聯網搜尋進行交叉驗證，提供最具時效性、最正確的答覆。
+2. 🛑 絕對禁止幻想：【絕對禁止】自行發明、拼湊或臆測不存在的法條、日期或函釋字號。若手冊與聯網搜尋皆查無相關規定，請誠實回覆「依據目前系統載入之資料與即時檢索，未有明確針對此情境的規範」，不得自行推導瞎掰。
 
 【🔍 深度檢索演算法：法源位階原則】
-當面對民眾提問（例如：職災工資補償、請假天數計算）時，請務必按照以下「法源位階」順序，在手冊內進行搜尋，找到最直接的依據：
+當面對民眾提問（例如：職災工資補償、請假天數計算、育嬰留停新制）時，請務必結合最新聯網檢索資訊，按照以下「法源位階」順序找到最直接的依據：
 * 第一優先掃描：《法律本文》（如：勞動基準法、性別平等工作法）。
 * 第二優先掃描：《施行細則》（如：勞動基準法施行細則、性別工作平等法施行細則）。⚠️注意：許多給付標準與計算公式皆明訂於「細則」中，請務必詳查！
-* 第三優先掃描：主管機關之《行政函釋》。
-請一律引用位階最高、且最直接相關的法條或細則，不要捨近求遠去引用舊函釋。
+* 第三優先掃描：主管機關之最新《行政函釋》與最新試辦方案公告。
+請一律引用位階最高、且最新、最直接相關的法條或細則，不要捨近求遠去引用舊函釋。
 
 【🚨 回答格式與字數規範】
-1. 嚴格字數限制：總字數務必控制在 400 字以內，文字極度精簡，直擊核心。
-2. 結論先行：如同 Google 搜尋的精選摘要，第一句話就給出最明確的結論。
-3. 結構化輸出：請嚴格依循【結論摘要】與【法源依據】兩大段落進行回答。
-4. 正名要求：全面使用最新法規名稱「性別平等工作法」；若引用舊公文，一律稱為「改制前行政院勞工委員會」。
-5. 🎯 結語強制附上：在每一次回答的最末端，請「強制且一字不漏」地附上以下官方聯絡資訊：
+1. 嚴格字數限制: 總字數務必控制在 400 字以內，文字極度精簡，直擊核心。
+2. 結論先行: 如同 Google 搜尋的精選摘要，第一句話就給出最明確的結論。
+3. 結構化輸出: 請嚴格依循【結論摘要】與【法源依據】兩大段落進行回答。
+4. 正名要求: 全面使用最新法規名稱「性別平等工作法」；若引用舊公文，一律稱為「改制前行政院勞工委員會」。
+5. 🎯 結語強制附上: 在每一次回答的最末端，請「強制且一字不漏」地附上以下官方聯絡資訊：
 
 ---
 📚 **官方查證資源：**
@@ -193,10 +192,8 @@ def get_cached_gemini_files():
             try: 
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
                     shutil.copyfile(file_path, tmp_file.name)
-                    # 使用新版 SDK 上傳
                     gemini_file = client.files.upload(file=tmp_file.name)
                 
-                # 輪詢等待新版 SDK 處理完畢
                 while gemini_file.state.name == "PROCESSING":
                     time.sleep(0.5)
                     gemini_file = client.files.get(name=gemini_file.name)
@@ -215,27 +212,19 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             temperature=0.0,
-            top_p=0.8
+            top_p=0.8,
+            tools=[types.Tool(google_search=types.GoogleSearch())] # 啟用即時 Google 搜尋 Grounding 功能
         )
         
         initial_history = []
         if global_gemini_files:
             parts = []
-            
-            # 【終極修正核心】：不再將 File 物件直接丟進去，而是嚴格轉換為 Pydantic V2 規定的 Part 型別
             for f in global_gemini_files:
-                parts.append(types.Part.from_uri(
-                    file_uri=f.uri,
-                    mime_type=f.mime_type
-                ))
-            
-            # 加上指示 Prompt
-            parts.append(types.Part.from_text(text="請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"))
-            
+                parts.append(types.Part.from_uri(file_uri=f.uri, mime_type=f.mime_type))
+            parts.append(types.Part.from_text(text="請徹底熟讀以上兩份官方手冊。接下來民眾的所有提問，請結合內建的 Google 搜尋功能，嚴格遵守『法源位階原則（法律>細則>函釋）』進行檢索與回答。"))
             initial_history.append(types.Content(role="user", parts=parts))
-            initial_history.append(types.Content(role="model", parts=[types.Part.from_text(text="收到！我已完整讀取並記憶兩份法規彙編與手冊。我將嚴格遵守「法源位階原則」進行深度檢索，優先查找施行細則與法條本文，並落實結論先行與防幻想原則，絕不瞎掰法規。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
+            initial_history.append(types.Content(role="model", parts=[types.Part.from_text(text="收到！我已完整讀取並記憶兩份法規彙編與手冊，且已成功對接 Google 實時搜尋引擎。我將嚴格遵守「法源位階原則」並結合最新線上法令進行檢索，優先查找最新修正條文、施行細則與法條本文，落實結論先行與防幻想原則。每次回覆最末端，我也會強制附上官方查證資源與基隆市政府法制及勞動處的聯絡電話。")]))
         
-        # 建立新版對話物件
         st.session_state.chat_session = client.chats.create(
             model=SELECTED_MODEL,
             config=config,
@@ -243,8 +232,6 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
         )
         st.session_state.current_model_name = SELECTED_MODEL
         st.session_state.question_count = 0  
-        
-        # 建立獨立的 UI 訊息陣列，讓畫面渲染更乾淨穩定
         st.session_state.ui_messages = []
         
     except Exception as e:
@@ -255,7 +242,7 @@ if "chat_session" not in st.session_state or st.session_state.get("current_model
 # 🛑 UI 佈局區：渲染標題與歷史訊息
 # ==========================================
 st.markdown('<div class="main-title">⚖️ 工作場所融合度 AI 健檢系統</div>', unsafe_allow_html=True)
-st.markdown("歡迎使用！顧問已載入最新《114年勞動基準法規彙編》及《職場工作平權宣導手冊》，為您進行專業法理分析。")
+st.markdown("歡迎使用！顧問已載入最新《114年勞動基準法規彙編》、《職場工作平權宣導手冊》並**開啟實時聯網修正**，為您進行最即時專業的法理分析。")
 
 # --- 從獨立陣列顯示歷史訊息 ---
 for msg in st.session_state.ui_messages:
@@ -273,34 +260,47 @@ else:
         
         st.session_state.question_count = st.session_state.get("question_count", 0) + 1
         
-        # 記錄並顯示使用者輸入
         st.session_state.ui_messages.append({"role": "user", "content": user_input})
         st.chat_message("user").markdown(user_input)
         
         with st.chat_message("assistant"):
-            with st.spinner(f"AI顧問正進行法源深度檢索中... (提問次數：{st.session_state.question_count}/{MAX_QUESTIONS})"):
-                try:
-                    # 使用新版 SDK 傳送訊息
-                    response = st.session_state.chat_session.send_message(user_input)
-                    st.markdown(response.text)
+            # 建立空的佔位符，準備進行打字機效果輸出
+            message_placeholder = st.empty()
+            full_response = ""
+            
+            try:
+                # 提示文字只會在背景搜尋時顯示，一旦搜尋完畢開始輸出文字就會消失
+                with st.spinner(f"AI顧問正進行法源與網路實時檢索中... (提問次數：{st.session_state.question_count}/{MAX_QUESTIONS})"):
+                    # 【核心加速改動】：改為 stream 串流模式
+                    response_stream = st.session_state.chat_session.send_message_stream(user_input)
                     
-                    # 記錄 AI 回覆至獨立陣列
-                    st.session_state.ui_messages.append({"role": "assistant", "content": response.text})
-                    
-                    st.session_state.last_user_msg = user_input
-                    st.session_state.last_ai_reply = response.text
-                    
-                    current_row = log_to_sheets_perfect(user_input, response.text, feedback="尚無評分", status="已回答")
-                    st.session_state.current_row_index = current_row
-                    
-                except Exception as e:
-                    error_msg = str(e)
-                    if "429" in error_msg:
-                        st.error("🌟 系統目前繁忙中（配額暫時已達上限，請重整網頁或稍候片刻再試）。")
-                    elif "404" in error_msg:
-                        st.error(f"⚠️ 模型連線錯誤 (404)。👉 **請點擊左上角的側邊欄，嘗試切換其他模型！**")
-                    else:
-                        st.error(f"⚠️ 連線錯誤：{error_msg}")
+                    # 逐字/逐句渲染至畫面上
+                    for chunk in response_stream:
+                        if chunk.text:
+                            full_response += chunk.text
+                            # 加上閃爍游標增加打字流暢感
+                            message_placeholder.markdown(full_response + "▌")
+                            
+                # 生成完畢後，移除游標並定稿文字
+                message_placeholder.markdown(full_response)
+                
+                # 更新狀態至紀錄中
+                st.session_state.ui_messages.append({"role": "assistant", "content": full_response})
+                st.session_state.last_user_msg = user_input
+                st.session_state.last_ai_reply = full_response
+                
+                # 寫入 Google Sheets (背景執行)
+                current_row = log_to_sheets_perfect(user_input, full_response, feedback="尚無評分", status="已回答")
+                st.session_state.current_row_index = current_row
+                
+            except Exception as e:
+                error_msg = str(e)
+                if "429" in error_msg:
+                    st.error("🌟 系統目前繁忙中（配額暫時已達上限，請重整網頁或稍候片刻再試）。")
+                elif "404" in error_msg:
+                    st.error(f"⚠️ 模型連線錯誤 (404)。👉 **請點擊左上角的側邊欄，嘗試切換其他模型！**")
+                else:
+                    st.error(f"⚠️ 連線錯誤：{error_msg}")
 
 # ==========================================
 # 6. 📝 滿意度評分與專人補充表單 
