@@ -72,13 +72,19 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-try:
-    GOOGLE_API_KEY = st.secrets["GOOGLE_API_KEY"]
-    # 初始化新版 SDK Client
-    client = genai.Client(api_key=GOOGLE_API_KEY)
-except Exception as e:
-    st.error("⚠️ 尚未讀取到 API Key！請至 Streamlit Secrets 設定 GOOGLE_API_KEY。")
-    st.stop()
+# 🚀 【修正核心】：將 Client 實例化過程封裝並加上快取
+@st.cache_resource
+def get_genai_client():
+    try:
+        api_key = st.secrets["GOOGLE_API_KEY"]
+        # 使用快取確保 Client 只被初始化一次，避免連線在 Rerun 時被遺棄關閉
+        return genai.Client(api_key=api_key)
+    except Exception as e:
+        st.error("⚠️ 尚未讀取到 API Key！請至 Streamlit Secrets 設定 GOOGLE_API_KEY。")
+        st.stop()
+
+# 取得全局唯一且連線不會中斷的 Client
+client = get_genai_client()
 
 # ==========================================
 # 2. 🎯 側邊欄與動態模型選擇
@@ -271,7 +277,7 @@ else:
             try:
                 # 提示文字只會在背景搜尋時顯示，一旦搜尋完畢開始輸出文字就會消失
                 with st.spinner(f"AI顧問正進行法源與網路實時檢索中... (提問次數：{st.session_state.question_count}/{MAX_QUESTIONS})"):
-                    # 【核心加速改動】：改為 stream 串流模式
+                    # 串流模式送出對話
                     response_stream = st.session_state.chat_session.send_message_stream(user_input)
                     
                     # 逐字/逐句渲染至畫面上
