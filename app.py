@@ -128,6 +128,28 @@ def generate(q, model, slot):
     suggestion = (meta.get("searchEntryPoint") or {}).get("renderedContent") or ""
     return dict(q=q,a=answer,links=links,docs=docs,missing=missing,suggestion=suggestion,model=model)
 
+def fallback(q):
+    if re.fullmatch(r"(?:請問)?(?:最新)?產假(?:最新)?(?:規定|有幾天|幾天|多久)?[？?。]*", re.sub(r"\s+", "", q)):
+        st.markdown("**分娩產假｜勞動部資料摘要**")
+        st.write("分娩前後的產假合計 8 星期。適用《勞動基準法》的勞工，受僱滿 6 個月，產假期間工資照給；未滿 6 個月，工資減半發給。")
+        st.caption("這是預先整理的資料，未即時查驗修法。流產、陪產及其他身分的規定請查閱原文。")
+        st.link_button("勞動部｜產假規定與薪資","https://www.mol.gov.tw/1607/28690/2282/2284/2320/7373/post")
+        return
+    paths = [Path(__file__).with_name(n) for n in FILES]
+    try:
+        idx = build_index(tuple((p.name,p.stat().st_mtime_ns if p.is_file() else 0) for p in paths))
+        hits = [x for x in retrieve(q,idx) if len(terms(q) & terms(x[2])) >= 2]
+    except Exception:
+        hits = []
+    if hits:
+        st.markdown("**手冊關鍵字搜尋結果**")
+        st.caption("以下是舊版手冊摘錄，可能與個案或現行規定不同，請核對官方原文。")
+        for name,page,part in hits:
+            with st.expander(f"{name} · 第 {page} 頁"):
+                st.text(part)
+    else:
+        st.caption("未找到足夠相關的手冊段落，請使用下方官方查詢或電話諮詢。")
+
 def sheet():
     import gspread
     key = secret("GOOGLE_SHEETS_CREDENTIALS")
@@ -242,7 +264,11 @@ if q:
                        "SEARCH":"模型無法使用搜尋工具。","EMPTY":"模型沒有回傳文字。",
                        "MAX_TOKENS":"回答超過長度限制，請分開提問。","BLOCKED":"模型未能回覆，請調整提問。",
                        "SAFETY":"模型安全篩選中止回覆，請改寫問題。"}.get(code,"查詢中斷，請將下方代碼提供給管理員。")
-                slot.error(f"{msg}（診斷碼 {code}）")
+                if code == "402":
+                    slot.warning("AI 服務因計費問題暫停（402）。本次不扣提問次數。")
+                    fallback(q)
+                else:
+                    slot.error(f"{msg}（診斷碼 {code}）")
                 st.markdown("[勞動部法令查詢](https://laws.mol.gov.tw/)　·　[電話諮詢 02-2425-4146](tel:0224254146)")
             else:
                 slot.empty()
